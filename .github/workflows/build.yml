@@ -113,7 +113,7 @@ jobs:
                   ItemStack stack = new ItemStack(pool.get(random.nextInt(pool.size())));
                   ItemStack old = player.getItemInHand(InteractionHand.MAIN_HAND).copy();
                   player.setItemInHand(InteractionHand.MAIN_HAND, stack);
-                  if (!old.isEmpty() && !player.getInventory().add(old)) player.drop(old, false);
+                  if (!old.isEmpty() && !player.getInventory().add(old)) { player.setItemInHand(InteractionHand.MAIN_HAND, old); return; }
                   player.sendSystemMessage(Component.literal("CLUTCH mit: ").append(stack.getHoverName()));
               }
           }
@@ -148,6 +148,7 @@ jobs:
                       while (boost.consumeClick()) {
                           if (client.player == null || cooldown > 0 || mask == 0 || !client.player.onGround()) continue;
                           if (!ClientPlayNetworking.canSend(BoostPayload.TYPE)) continue;
+                          if (!client.player.getMainHandItem().isEmpty() && client.player.getInventory().getFreeSlot() < 0) continue;
                           ClientPlayNetworking.send(new BoostPayload(mask));
                           Vec3 v = client.player.getDeltaMovement();
                           client.player.setDeltaMovement(v.x, POWER[height], v.z);
