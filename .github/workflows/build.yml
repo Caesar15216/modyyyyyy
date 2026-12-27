@@ -82,18 +82,17 @@ jobs:
           import net.fabricmc.api.ModInitializer;
           import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
           import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+          import net.minecraft.core.registries.BuiltInRegistries;
           import net.minecraft.network.chat.Component;
+          import net.minecraft.resources.Identifier;
           import net.minecraft.server.level.ServerPlayer;
           import net.minecraft.world.InteractionHand;
           import net.minecraft.world.item.Item;
           import net.minecraft.world.item.ItemStack;
-          import net.minecraft.world.item.Items;
 
           public class ClutchMod implements ModInitializer {
-              public static final String[] NAMES = {"Wassereimer", "Schleimblock", "Spinnennetz", "Heuballen",
-                      "Pulverschnee", "Enderperle", "Zwirbelranken", "Boot"};
-              private static final Item[] ITEMS = {Items.WATER_BUCKET, Items.SLIME_BLOCK, Items.COBWEB, Items.HAY_BLOCK,
-                      Items.POWDER_SNOW_BUCKET, Items.ENDER_PEARL, Items.TWISTING_VINES, Items.OAK_BOAT};
+              public static final String[] NAMES = {"Wassereimer", "Pulverschnee", "Schleimblock", "Spinnennetz", "Heuballen", "Honigblock", "Zwirbelranken", "Trauerranken", "Ranken", "Leiter", "Gerüst", "Süßbeeren", "Bett", "Boot", "Pferde-Ei", "Enderperle", "Chorusfrucht", "Windkugel", "Elytra"};
+              private static final String[] IDS = {"water_bucket", "powder_snow_bucket", "slime_block", "cobweb", "hay_block", "honey_block", "twisting_vines", "weeping_vines", "vine", "ladder", "scaffolding", "sweet_berries", "red_bed", "oak_boat", "horse_spawn_egg", "ender_pearl", "chorus_fruit", "wind_charge", "elytra"};
               private final Map<UUID, Long> last = new HashMap<>();
               private final Random random = new Random();
 
@@ -106,11 +105,11 @@ jobs:
               private void give(ServerPlayer player, int mask) {
                   long now = System.currentTimeMillis();
                   if (now - last.getOrDefault(player.getUUID(), 0L) < 2000) return;
-                  List<Item> pool = new ArrayList<>();
-                  for (int i = 0; i < ITEMS.length; i++) if ((mask & (1 << i)) != 0) pool.add(ITEMS[i]);
+                  List<String> pool = new ArrayList<>();
+                  for (int i = 0; i < IDS.length; i++) if ((mask & (1 << i)) != 0) pool.add(IDS[i]);
                   if (pool.isEmpty()) return;
                   last.put(player.getUUID(), now);
-                  ItemStack stack = new ItemStack(pool.get(random.nextInt(pool.size())));
+                  ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("minecraft", pool.get(random.nextInt(pool.size())))));
                   ItemStack old = player.getItemInHand(InteractionHand.MAIN_HAND).copy();
                   player.setItemInHand(InteractionHand.MAIN_HAND, stack);
                   if (!old.isEmpty() && !player.getInventory().add(old)) { player.setItemInHand(InteractionHand.MAIN_HAND, old); return; }
@@ -130,7 +129,7 @@ jobs:
           import net.minecraft.world.phys.Vec3;
 
           public class ClutchClient implements ClientModInitializer {
-              public static int mask = 255;
+              public static int mask = (1 << ClutchMod.NAMES.length) - 1;
               public static int height = 1;
               public static final String[] HEIGHTS = {"Niedrig", "Mittel", "Hoch"};
               private static final double[] POWER = {1.8, 2.5, 3.5};
@@ -172,22 +171,30 @@ jobs:
 
               @Override
               protected void init() {
-                  int left = width / 2 - 155;
-                  int top = height / 2 - 75;
+                  int left = width / 2 - 158;
+                  int top = height / 2 - 101;
                   addRenderableWidget(Button.builder(Component.literal("Boost-Höhe: " + ClutchClient.HEIGHTS[ClutchClient.height]), b -> {
                       ClutchClient.height = (ClutchClient.height + 1) % 3;
                       rebuildWidgets();
-                  }).bounds(left, top, 310, 20).build());
+                  }).bounds(left, top, 316, 20).build());
                   for (int i = 0; i < ClutchMod.NAMES.length; i++) {
                       final int bit = 1 << i;
-                      String state = (ClutchClient.mask & bit) != 0 ? ": AN" : ": AUS";
-                      addRenderableWidget(Button.builder(Component.literal(ClutchMod.NAMES[i] + state), b -> {
+                      String state = (ClutchClient.mask & bit) != 0 ? "§a✔ " : "§c✘ ";
+                      addRenderableWidget(Button.builder(Component.literal(state + ClutchMod.NAMES[i]), b -> {
                           ClutchClient.mask ^= bit;
                           rebuildWidgets();
-                      }).bounds(left + (i % 2) * 158, top + 28 + (i / 2) * 24, 152, 20).build());
+                      }).bounds(left + (i % 3) * 106, top + 24 + (i / 3) * 22, 104, 20).build());
                   }
+                  addRenderableWidget(Button.builder(Component.literal("Alle an"), b -> {
+                      ClutchClient.mask = (1 << ClutchMod.NAMES.length) - 1;
+                      rebuildWidgets();
+                  }).bounds(left, top + 182, 104, 20).build());
+                  addRenderableWidget(Button.builder(Component.literal("Alle aus"), b -> {
+                      ClutchClient.mask = 0;
+                      rebuildWidgets();
+                  }).bounds(left + 106, top + 182, 104, 20).build());
                   addRenderableWidget(Button.builder(Component.literal("Fertig"), b -> onClose())
-                          .bounds(left, top + 132, 310, 20).build());
+                          .bounds(left + 212, top + 182, 104, 20).build());
               }
 
               @Override
